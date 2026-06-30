@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>名古屋市営バス 時刻表 - 光ヶ丘停留所</title>
+  
+  <!-- SEO & Meta Tags -->
+  <meta name="description" content="名古屋市営バス「光ヶ丘（光ケ丘）」停留所から乗車する、池下行、名古屋駅行、星ヶ丘行の時刻表をシンプルかつ見やすく表示するアプリです。リアルタイムカウントダウン機能や乗り場案内、シミュレーターを搭載。">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      /* Color System (Light/Gentle Theme with Blue Accent) */
+      --bg-primary: #f5f8fc;
+      --bg-card: #ffffff;
+      --bg-accent-light: #eff6ff;
+      --text-primary: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      
+      --color-primary: #2563eb;       /* Gentler Royal Blue */
+      --color-primary-hover: #1d4ed8;
+      --color-primary-rgb: 37, 99, 235;
+      
+      --color-weekday: #10b981;       /* Gentle Green */
+      --color-saturday: #3b82f6;      /* Accent Blue */
+      --color-holiday: #ef4444;       /* Soft Red */
+      
+      --border-color: #e2e8f0;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 12px rgba(37, 99, 235, 0.06), 0 2px 4px rgba(0, 0, 0, 0.02);
+      --shadow-lg: 0 10px 25px -5px rgba(37, 99, 235, 0.08), 0 8px 16px -6px rgba(0, 0, 0, 0.03);
+      --shadow-inset: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+
+      --font-sans: 'Outfit', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Container */
+    .app-container {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 80px; /* Space for fixed simulator bar */
+    }
+
+    /* Header & Bus Stop Card */
+    .header-card {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(37, 99, 235, 0.08);
+    }
+
+    .header-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: linear-gradient(90deg, var(--color-primary), #60a5fa);
+    }
+
+    .bus-stop-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--bg-accent-light);
+      color: var(--color-primary);
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: var(--radius-full);
+      margin-bottom: 12px;
+    }
+
+    .bus-stop-name {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .bus-stop-sub {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    .live-clock-container {
+      position: absolute;
+      top: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .live-clock {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--color-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .live-date {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Route Selector (Three Main Buttons) */
+    .route-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .route-btn {
+      background: var(--bg-card);
+      border: 2px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 16px 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      box-shadow: var(--shadow-sm);
+      transition: var(--transition);
+      position: relative;
+    }
+
+    .route-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: rgba(37, 99, 235, 0.3);
+    }
+
+    .route-btn.active {
+      border-color: var(--color-primary);
+      background-color: var(--bg-accent-light);
+    }
+
+    .route-btn .route-num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--text-secondary);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      transition: var(--transition);
+    }
+
+    .route-btn.active .route-num {
+      background: var(--color-primary);
+    }
+
+    .route-btn .route-dest {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .route-btn .route-via {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .route-btn.active .route-via {
+      color: var(--text-secondary);
+    }
+
+    /* Active indicator light dot */
+    .route-btn.active::after {
+      content: '';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 6px;
+      height: 6px;
+      background-color: var(--color-primary);
+      border-radius: 50%;
+      animation: pulse 1.8s infinite;
+    }
+
+    /* Dashboard: Next Bus Widget */
+    .next-bus-widget {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    .widget-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 8px;
+    }
+
+    .widget-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .next-bus-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .next-bus-time {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--color-primary);
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .next-bus-time .unit {
+      font-size: 1rem;
+      color: var(--text-secondary);
+    }
+
+    .next-bus-countdown {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--color-weekday);
+      background-color: #ecfdf5;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      width: fit-content;
+    }
+
+    .next-bus-countdown.urgent {
+      color: var(--color-holiday);
+      background-color: #fef2f2;
+      animation: flash-red 1.5s infinite;
+    }
+
+    .bus-approach-status {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      text-align: right;
+    }
+
+    .official-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--color-primary);
+      text-decoration: none;
+      background-color: var(--bg-accent-light);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(37, 99, 235, 0.15);
+      transition: var(--transition);
+      cursor: pointer;
+    }
+
+    .official-link-btn:hover {
+      background-color: var(--color-primary);
+      color: white;
+      border-color: var(--color-primary);
+      transform: translateY(-1px);
+    }
+
+    .approach-badge {
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      background: var(--bg-primary);
+      color: var(--text-secondary);
+      border: 1px dashed var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .approach-badge.approaching {
+      background: var(--bg-accent-light);
+      color: var(--color-primary);
+      border: 1px solid var(--color-primary);
+      animation: pulse-border 1.5s infinite;
+    }
+
+    .approach-desc {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Day Type Tabs & Timetable Settings */
+    .timetable-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .day-tabs {
+      display: flex;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: var(--radius-md);
+      gap: 2px;
+      box-shadow: var(--shadow-inset);
+    }
+
+    .day-tab-btn {
+      border: none;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 6px 16px;
+      border-radius: calc(var(--radius-md) - 3px);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .day-tab-btn.active[data-day="weekday"] {
+      background: var(--color-weekday);
+      color: white;
+    }
+
+    .day-tab-btn.active[data-day="saturday"] {
+      background: var(--color-saturday);
+      color: white;
+    }
+
+    .day-tab-btn.active[data-day="sunday"] {
+      background: var(--color-holiday);
+      color: white;
+    }
+
+    .toggle-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 20px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #cbd5e1;
+      transition: .3s;
+      border-radius: var(--radius-full);
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--color-primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(16px);
+    }
+
+    /* Timetable Grid Card */
+    .timetable-card {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+    }
+
+    .timetable-grid {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .timetable-row {
+      display: flex;
+      border-bottom: 1px solid #f1f5f9;
+      min-height: 52px;
+      transition: var(--transition);
+    }
+
+    .timetable-row:last-child {
+      border-bottom: none;
+    }
+
+    .timetable-row.current-hour-row {
+      background-color: rgba(37, 99, 235, 0.02);
+    }
+
+    .timetable-hour {
+      width: 64px;
+      min-width: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      border-right: 1px solid #f1f5f9;
+      background-color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timetable-row.current-hour-row .timetable-hour {
+      color: var(--color-primary);
+      background-color: var(--bg-accent-light);
+      position: relative;
+    }
+
+    .timetable-row.current-hour-row .timetable-hour::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--color-primary);
+    }
+
+    .timetable-minutes {
+      flex: 1;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-content: center;
+    }
+
+    .minute-pill {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .minute-pill:hover {
+      background-color: var(--bg-accent-light);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+      transform: translateY(-1px);
+    }
+
+    .minute-pill.past {
+      opacity: 0.35;
+      background-color: #f1f5f9;
+      border-color: transparent;
+      color: var(--text-muted);
+      cursor: default;
+    }
+
+    .minute-pill.past:hover {
+      background-color: #f1f5f9;
+      border-color: transparent;
+      color: var(--text-muted);
+      transform: none;
+    }
+
+    .minute-pill.next-departure {
+      background-color: var(--color-primary);
+      border-color: var(--color-primary);
+      color: white;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+      animation: pulse-glowing 2s infinite;
+    }
+
+    .minute-pill.next-departure:hover {
+      background-color: var(--color-primary-hover);
+      color: white;
+    }
+
+    .no-buses-msg {
+      padding: 40px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .no-buses-msg svg {
+      width: 48px;
+      height: 48px;
+      color: var(--text-muted);
+    }
+
+    /* Bus Detail Modal (Bottom Sheet style on Mobile, Modal on Desktop) */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: var(--transition);
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+    }
+
+    @media (min-width: 640px) {
+      .modal-overlay {
+        align-items: center;
+      }
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-container {
+      background: var(--bg-card);
+      width: 100%;
+      max-width: 500px;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      box-shadow: var(--shadow-lg);
+      transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      max-height: 85vh;
+      overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+      .modal-container {
+        border-radius: var(--radius-lg);
+        transform: translateY(30px);
+        max-height: 80vh;
+      }
+    }
+
+    .modal-overlay.open .modal-container {
+      transform: translateY(0);
+    }
+
+    .modal-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: relative;
+    }
+
+    .modal-header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--color-primary);
+    }
+
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .modal-close-btn {
+      background: #f1f5f9;
+      border: none;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: var(--transition);
+    }
+
+    .modal-close-btn:hover {
+      background: #e2e8f0;
+      color: var(--text-primary);
+    }
+
+    .modal-body {
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .modal-bus-card {
+      background: var(--bg-accent-light);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      border: 1px solid rgba(37, 99, 235, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-bus-time-large {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--color-primary);
+      line-height: 1;
+    }
+
+    .modal-bus-dest {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Vertical Timeline */
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      margin-left: 12px;
+      padding-left: 24px;
+      border-left: 2px solid var(--border-color);
+      gap: 24px;
+    }
+
+    .timeline-node {
+      position: relative;
+    }
+
+    .timeline-node::before {
+      content: '';
+      position: absolute;
+      left: -31px;
+      top: 4px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: white;
+      border: 2px solid var(--border-color);
+      z-index: 2;
+      transition: var(--transition);
+    }
+
+    .timeline-node.passed::before {
+      background: #cbd5e1;
+      border-color: #cbd5e1;
+    }
+
+    .timeline-node.current::before {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+    }
+
+    .timeline-node.destination::before {
+      background: white;
+      border-color: var(--color-primary);
+      width: 14px;
+      height: 14px;
+      left: -32px;
+      top: 3px;
+    }
+
+    .timeline-node-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .timeline-stop-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .timeline-node.passed .timeline-stop-name {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .timeline-stop-time {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timeline-stop-time.duration {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    /* Fixed Simulation bar at bottom */
+    .simulator-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: white;
+      border-top: 1px solid var(--border-color);
+      box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+      z-index: 900;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .simulator-container {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sim-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--color-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sim-badge {
+      background-color: var(--bg-accent-light);
+      font-size: 0.7rem;
+      color: var(--color-primary);
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      font-weight: 700;
+    }
+
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .sim-input-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sim-input-group label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .sim-select, .sim-input {
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      padding: 4px 8px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      background: white;
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .sim-select:focus, .sim-input:focus {
+      border-color: var(--color-primary);
+    }
+
+    .sim-btn {
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-primary);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: var(--transition);
+    }
+
+    .sim-btn:hover {
+      background: #e2e8f0;
+      color: var(--text-primary);
+    }
+
+    .sim-btn.active {
+      background: var(--color-primary);
+      color: white;
+      border-color: var(--color-primary);
+    }
+
+    /* Bus approach animation & Pulses */
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 0.5; }
+      50% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.5; }
+    }
+
+    @keyframes pulse-border {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4); }
+      70% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+
+    @keyframes pulse-glowing {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.6); }
+      70% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+
+    @keyframes flash-red {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    /* Mobile specific adjustments */
+    @media (max-width: 480px) {
+      .bus-stop-name {
+        font-size: 1.5rem;
+      }
+      .live-clock-container {
+        top: 20px;
+        right: 20px;
+      }
+      .live-clock {
+        font-size: 0.95rem;
+      }
+      .route-btn {
+        padding: 12px 6px;
+      }
+      .route-btn .route-dest {
+        font-size: 0.9rem;
+      }
+      .route-btn .route-via {
+        font-size: 0.65rem;
+      }
+      .timetable-hour {
+        width: 52px;
+        min-width: 52px;
+        font-size: 1rem;
+      }
+      .timetable-minutes {
+        padding: 8px;
+        gap: 6px;
+      }
+      .minute-pill {
+        font-size: 0.85rem;
+        padding: 4px 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Header Stop Name Card -->
+    <header class="header-card">
+      <div class="bus-stop-badge">
+        <!-- Bus Icon -->
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12" y2="18.01"></line><path d="M4 6h16"></path><path d="M4 10h16"></path><path d="M6 22v2"></path><path d="M18 22v2"></path></svg>
+        名古屋市営バス停留所
+      </div>
+      <h1 class="bus-stop-name">
+        光ヶ丘 <span class="bus-stop-sub" id="bus-stop-platform">ひかりがおか (市バス 光ケ丘 2番のりば)</span>
+      </h1>
+      <div class="live-clock-container">
+        <div class="live-clock" id="live-clock">--:--:--</div>
+        <div class="live-date" id="live-date">----/--/--</div>
+      </div>
+    </header>
+
+    <!-- Destination Selector (Three Main Buttons) -->
+    <nav class="route-selector" aria-label="行先選択">
+      <button class="route-btn active" id="btn-ikeshita" onclick="selectRoute('ikeshita')" aria-pressed="true">
+        <span class="route-num">池下11</span>
+        <span class="route-dest">池下行</span>
+        <span class="route-via">2番のりば・自由ヶ丘経由</span>
+      </button>
+      
+      <button class="route-btn" id="btn-nagoya" onclick="selectRoute('nagoya')" aria-pressed="false">
+        <span class="route-num">基幹2</span>
+        <span class="route-dest">名古屋駅行</span>
+        <span class="route-via">2番のりば・市役所経由</span>
+      </button>
+      
+      <button class="route-btn" id="btn-hoshigaoka" onclick="selectRoute('hoshigaoka')" aria-pressed="false">
+        <span class="route-num">星丘11</span>
+        <span class="route-dest">星ヶ丘行</span>
+        <span class="route-via">1番のりば・平和公園経由</span>
+      </button>
+    </nav>
+
+    <!-- Dashboard Widget: Next Departing Bus -->
+    <section class="next-bus-widget" aria-label="次のバスの運行情報">
+      <h2 class="widget-title">
+        <!-- Clock Icon -->
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        次のバスの出発予定
+      </h2>
+      <div class="widget-content">
+        <div class="next-bus-info">
+          <div class="next-bus-time" id="next-bus-time">
+            --:-- <span class="unit">発</span>
+          </div>
+          <div class="next-bus-countdown" id="next-bus-countdown">
+            ---
+          </div>
+        </div>
+        
+        <div class="bus-approach-status">
+          <span class="approach-badge" id="approach-badge">
+            <span class="dot" style="width: 8px; height: 8px; background-color: currentColor; border-radius: 50%; display: inline-block;"></span>
+            時刻表どおり
+          </span>
+          <span class="approach-desc" id="approach-desc">運行中</span>
+          <a href="https://www.kotsu.city.nagoya.jp/jp/pc/bus/" target="_blank" rel="noopener noreferrer" class="official-link-btn" id="official-link-btn" title="名古屋市交通局公式ページを開く">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: inline-block; vertical-align: middle;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            公式接近情報
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Timetable Controls (Day Selector and Filter Toggle) -->
+    <div class="timetable-controls">
+      <div class="day-tabs" role="tablist" aria-label="曜日区分">
+        <button class="day-tab-btn active" role="tab" aria-selected="true" data-day="weekday" onclick="selectDay('weekday')">平日</button>
+        <button class="day-tab-btn" role="tab" aria-selected="false" data-day="saturday" onclick="selectDay('saturday')">土曜</button>
+        <button class="day-tab-btn" role="tab" aria-selected="false" data-day="sunday" onclick="selectDay('sunday')">日・祝</button>
+      </div>
+
+      <label class="toggle-container" for="hide-past-toggle">
+        <span class="toggle-label">先発のみ表示</span>
+        <span class="switch">
+          <input type="checkbox" id="hide-past-toggle" onchange="toggleHidePast()">
+          <span class="slider"></span>
+        </span>
+      </label>
+    </div>
+
+    <!-- Timetable Grid Card -->
+    <main class="timetable-card">
+      <div class="timetable-grid" id="timetable-rows">
+        <!-- Rendered dynamically by JavaScript -->
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Bottom Simulation Panel -->
+  <div class="simulator-bar">
+    <div class="simulator-container">
+      <div class="sim-header">
+        <div class="sim-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+          検証用タイムシミュレーター
+          <span class="sim-badge" id="sim-indicator">実時間連動</span>
+        </div>
+      </div>
+      <div class="sim-controls">
+        <div class="sim-input-group">
+          <button class="sim-btn active" id="sim-mode-real" onclick="setSimMode(false)">実時間</button>
+          <button class="sim-btn" id="sim-mode-custom" onclick="setSimMode(true)">カスタム</button>
+        </div>
+        
+        <div class="sim-input-group" id="sim-custom-inputs" style="display: none;">
+          <label for="sim-day-select">曜日:</label>
+          <select id="sim-day-select" class="sim-select" onchange="updateSimTime()">
+            <option value="weekday">平日 (月～金)</option>
+            <option value="saturday">土曜日</option>
+            <option value="sunday">日曜日・祝日</option>
+          </select>
+
+          <label for="sim-hour">時間:</label>
+          <input type="number" id="sim-hour" class="sim-input" min="0" max="23" value="9" style="width: 48px;" onchange="updateSimTime()">
+          <span>:</span>
+          <input type="number" id="sim-minute" class="sim-input" min="0" max="59" value="39" style="width: 48px;" onchange="updateSimTime()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bus Stop Timeline Modal / Drawer -->
+  <div class="modal-overlay" id="detail-modal" onclick="closeModal()">
+    <div class="modal-container" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title">発車便詳細</h3>
+        <button class="modal-close-btn" onclick="closeModal()" aria-label="閉じる">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-bus-card">
+          <div class="modal-bus-time-large" id="modal-time-large">08:15</div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px;">
+            <span class="modal-bus-dest" id="modal-bus-name">池下11系統 池下行</span>
+            <span id="modal-bus-via" style="font-size: 0.8rem; color: var(--text-secondary);">自由ヶ丘経由</span>
+          </div>
+        </div>
+        
+        <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: -10px;">
+          運行ルート・到着予測
+        </div>
+
+        <div class="timeline" id="modal-timeline">
+          <!-- Timeline generated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Timetable Application Logic -->
+  <script>
+    // Embedded official Nagoya City Bus Hikarigaoka timetable database
+    const TIMETABLE_DATA = {
+      ikeshita: {
+        name: "池下11",
+        dest: "池下行",
+        via: "2番のりば・地下鉄自由ヶ丘経由",
+        stops: [
+          { name: "光ヶ丘 (当駅・2番のりば)", time: 0 },
+          { name: "平和が丘三丁目", time: 2 },
+          { name: "自由ヶ丘三丁目", time: 4 },
+          { name: "地下鉄自由ヶ丘", time: 7 },
+          { name: "姫池通", time: 10 },
+          { name: "本山", time: 13 },
+          { name: "末盛通二丁目", time: 15 },
+          { name: "地下鉄覚王山", time: 17 },
+          { name: "今池", time: 20 },
+          { name: "池下 (終点)", time: 23 }
+        ],
+        schedule: {
+          weekday: {
+            6: [53],
+            7: [20, 46],
+            8: [16, 47],
+            9: [18, 38, 58],
+            10: [18, 38, 58],
+            11: [24, 54],
+            12: [24, 54],
+            13: [18, 38, 58],
+            14: [18, 38, 58],
+            15: [18, 47],
+            16: [13, 28, 58],
+            17: [28, 58],
+            18: [28],
+            19: [8],
+            20: [],
+            21: [],
+            22: [],
+            23: []
+          },
+          saturday: {
+            6: [53],
+            7: [19, 44],
+            8: [15, 47],
+            9: [18, 38, 58],
+            10: [18, 38, 58],
+            11: [24, 54],
+            12: [24, 54],
+            13: [18, 38, 58],
+            14: [18, 38, 58],
+            15: [33, 54],
+            16: [13, 28, 58],
+            17: [28, 58],
+            18: [28],
+            19: [8],
+            20: [],
+            21: [],
+            22: [],
+            23: []
+          },
+          sunday: {
+            6: [53],
+            7: [19, 44],
+            8: [15, 47],
+            9: [18, 38, 58],
+            10: [18, 38, 58],
+            11: [24, 54],
+            12: [24, 54],
+            13: [18, 38, 58],
+            14: [18, 38, 58],
+            15: [33, 54],
+            16: [13, 28, 58],
+            17: [28, 58],
+            18: [28],
+            19: [8],
+            20: [],
+            21: [],
+            22: [],
+            23: []
+          }
+        }
+      },
+      nagoya: {
+        name: "基幹2",
+        dest: "名古屋駅行",
+        via: "2番のりば・市役所経由",
+        stops: [
+          { name: "光ヶ丘 (当駅・2番のりば)", time: 0 },
+          { name: "竹越", time: 2 },
+          { name: "千代田荘", time: 4 },
+          { name: "汁谷", time: 6 },
+          { name: "茶屋ヶ坂", time: 8 },
+          { name: "砂田橋", time: 11 },
+          { name: "大幸三丁目", time: 13 },
+          { name: "矢田", time: 15 },
+          { name: "古出来町", time: 18 },
+          { name: "徳川園新出来", time: 20 },
+          { name: "山口町", time: 23 },
+          { name: "清水口", time: 25 },
+          { name: "主税町", time: 27 },
+          { name: "市役所", time: 30 },
+          { name: "県庁", time: 31 },
+          { name: "桜通大津", time: 33 },
+          { name: "地下鉄久屋大通", time: 35 },
+          { name: "栄", time: 38 },
+          { name: "錦通本町", time: 41 },
+          { name: "広小路伏見", time: 44 },
+          { name: "柳橋", time: 47 },
+          { name: "名古屋駅 (終点)", time: 50 }
+        ],
+        schedule: {
+          weekday: {
+            6: [16, 29, 40, 48, 55],
+            7: [2, 7, 13, 18, 23, 28, 33, 38, 44, 49, 54],
+            8: [0, 7, 14, 21, 28, 36, 43, 50],
+            9: [0, 11, 23, 35, 48],
+            10: [0, 11, 29, 49],
+            11: [9, 29, 49],
+            12: [9, 29, 49],
+            13: [9, 29, 49],
+            14: [9, 26, 43],
+            15: [0, 12, 23, 35, 46, 57],
+            16: [8, 16, 26, 34, 43, 52],
+            17: [0, 10, 20, 30, 40, 50],
+            18: [0, 12, 24, 36, 48],
+            19: [1, 15, 30, 45],
+            20: [0, 16, 35, 58],
+            21: [19, 45],
+            22: [18, 48],
+            23: []
+          },
+          saturday: {
+            6: [16, 32, 47],
+            7: [2, 18, 34, 50],
+            8: [1, 17, 33, 49],
+            9: [5, 21, 37, 53],
+            10: [0, 20, 40],
+            11: [0, 20, 40],
+            12: [0, 20, 40],
+            13: [0, 20, 40],
+            14: [0, 12, 28, 43],
+            15: [0, 12, 23, 35, 46, 57],
+            16: [8, 16, 26, 34, 43, 52],
+            17: [0, 10, 20, 30, 40, 50],
+            18: [0, 12, 24, 36, 48],
+            19: [1, 15, 30, 45],
+            20: [0, 16, 35, 58],
+            21: [19, 45],
+            22: [18, 48],
+            23: []
+          },
+          sunday: {
+            6: [16, 32, 47],
+            7: [2, 14, 26, 37, 47],
+            8: [1, 18, 32, 45, 59],
+            9: [15, 28, 41],
+            10: [0, 20, 40],
+            11: [0, 20, 40],
+            12: [0, 20, 40],
+            13: [0, 20, 40],
+            14: [0, 12, 28, 41, 56],
+            15: [0, 12, 23, 35, 46, 57],
+            16: [8, 19, 30, 41, 51],
+            17: [5, 17, 30, 43, 54],
+            18: [7, 19, 31, 43, 55],
+            19: [7, 22, 38, 55],
+            20: [12, 29, 50],
+            21: [10, 32, 55],
+            22: [20, 48],
+            23: []
+          }
+        }
+      },
+      hoshigaoka: {
+        name: "星丘11",
+        dest: "星ヶ丘行",
+        via: "1番のりば・平和公園経由",
+        stops: [
+          { name: "光ヶ丘 (当駅・1番のりば)", time: 0 },
+          { name: "平和公園", time: 2 },
+          { name: "平和公園南", time: 4 },
+          { name: "猫洞通", time: 6 },
+          { name: "新池町", time: 8 },
+          { name: "平和公園口", time: 9 },
+          { name: "千種スポーツセンター", time: 11 },
+          { name: "星ヶ丘 (終点)", time: 13 }
+        ],
+        schedule: {
+          weekday: {
+            6: [40],
+            7: [5, 24, 43],
+            8: [0, 20, 41],
+            9: [5, 35],
+            10: [5, 35],
+            11: [5, 35],
+            12: [5, 35],
+            13: [5, 35],
+            14: [5, 35],
+            15: [5, 35],
+            16: [5, 35],
+            17: [5, 35],
+            18: [5, 30, 50],
+            19: [29],
+            20: [29],
+            21: [26],
+            22: [26],
+            23: []
+          },
+          saturday: {
+            6: [40],
+            7: [5, 24, 43],
+            8: [0, 5, 20, 41],
+            9: [5, 35],
+            10: [5, 35],
+            11: [5, 35],
+            12: [5, 35],
+            13: [5, 35],
+            14: [5, 35],
+            15: [5, 35],
+            16: [5, 35],
+            17: [5, 35],
+            18: [5, 30, 50],
+            19: [29],
+            20: [29],
+            21: [26],
+            22: [26],
+            23: []
+          },
+          sunday: {
+            6: [40],
+            7: [5, 15, 24, 43],
+            8: [0, 5, 20, 41],
+            9: [5, 35],
+            10: [5, 35],
+            11: [5, 35],
+            12: [5, 35],
+            13: [5, 35],
+            14: [5, 35],
+            15: [5, 35],
+            16: [5, 35],
+            17: [5, 35],
+            18: [5, 30, 50],
+            19: [29],
+            20: [29],
+            21: [26],
+            22: [26],
+            23: []
+          }
+        }
+      }
+    };
+
+    // State Variables
+    let currentRoute = 'ikeshita';
+    let currentDayType = 'weekday';
+    let hidePastBuses = false;
+    
+    // Time Simulator State
+    let isSimulatorMode = false;
+    let simulatedDayType = 'weekday';
+    let simulatedHour = 9;
+    let simulatedMinute = 39;
+    let simulatedSecond = 54;
+
+    // Rendering Cache variables
+    let lastRenderedRoute = '';
+    let lastRenderedDayType = '';
+    let lastRenderedHidePast = null;
+    let lastRenderedHour = -1;
+    let lastRenderedMinute = -1;
+
+    // Initialize application
+    window.addEventListener('DOMContentLoaded', () => {
+      // Auto-detect current system time & day type
+      autoDetectSystemDayType();
+      
+      // Update UI initially (pass true to force render)
+      updateClockDisplay();
+      renderTimetable(true);
+      updateNextBusDashboard();
+      
+      // Start clock tick timer (updates every second)
+      setInterval(tick, 1000);
+    });
+
+    // Helper: auto detect day type from real date
+    function autoDetectSystemDayType() {
+      const now = new Date();
+      const day = now.getDay();
+      
+      // 0: Sunday, 6: Saturday, 1-5: Weekday
+      if (day === 0) {
+        currentDayType = 'sunday';
+      } else if (day === 6) {
+        currentDayType = 'saturday';
+      } else {
+        currentDayType = 'weekday';
+      }
+      
+      // Update Day Selection Tab Button state
+      document.querySelectorAll('.day-tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.dataset.day === currentDayType) {
+          btn.classList.add('active');
+        }
+      });
+      
+      // Sync simulator dropdown
+      document.getElementById('sim-day-select').value = currentDayType;
+      document.getElementById('sim-hour').value = now.getHours();
+      document.getElementById('sim-minute').value = now.getMinutes();
+    }
+
+    // Tick function runs every 1000ms
+    function tick() {
+      if (isSimulatorMode) {
+        // Increment simulator seconds
+        simulatedSecond++;
+        if (simulatedSecond >= 60) {
+          simulatedSecond = 0;
+          simulatedMinute++;
+          if (simulatedMinute >= 60) {
+            simulatedMinute = 0;
+            simulatedHour++;
+            if (simulatedHour >= 24) {
+              simulatedHour = 0;
+            }
+            document.getElementById('sim-hour').value = simulatedHour;
+          }
+          document.getElementById('sim-minute').value = simulatedMinute;
+        }
+      }
+      
+      updateClockDisplay();
+      updateNextBusDashboard();
+      
+      // renderTimetable handles caching internally. It will only rebuild DOM when minute, hour, route, day type or filter state actually changes.
+      renderTimetable();
+    }
+
+    // Display current date & time
+    function updateClockDisplay() {
+      let displayHour, displayMin, displaySec, displayDayStr, displayDateStr;
+      
+      if (isSimulatorMode) {
+        const hStr = String(simulatedHour).padStart(2, '0');
+        const mStr = String(simulatedMinute).padStart(2, '0');
+        const sStr = String(simulatedSecond).padStart(2, '0');
+        
+        displayHour = simulatedHour;
+        displayMin = simulatedMinute;
+        displaySec = simulatedSecond;
+        
+        let dayKanji = "平日";
+        if (simulatedDayType === 'saturday') dayKanji = "土曜ダイヤ";
+        else if (simulatedDayType === 'sunday') dayKanji = "日祝ダイヤ";
+        
+        displayDateStr = `検証中 (${dayKanji})`;
+        displayClock(hStr, mStr, sStr, displayDateStr);
+      } else {
+        const now = new Date();
+        const hStr = String(now.getHours()).padStart(2, '0');
+        const mStr = String(now.getMinutes()).padStart(2, '0');
+        const sStr = String(now.getSeconds()).padStart(2, '0');
+        
+        displayHour = now.getHours();
+        displayMin = now.getMinutes();
+        displaySec = now.getSeconds();
+        
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const date = String(now.getDate()).padStart(2, '0');
+        const dayNames = ["日", "月", "火", "水", "木", "金", "土"];
+        
+        displayDateStr = `${year}/${month}/${date} (${dayNames[now.getDay()]})`;
+        displayClock(hStr, mStr, sStr, displayDateStr);
+      }
+    }
+
+    function displayClock(h, m, s, dateStr) {
+      document.getElementById('live-clock').innerText = `${h}:${m}:${s}`;
+      document.getElementById('live-date').innerText = dateStr;
+    }
+
+    // Get currently active time details (Real or Simulated)
+    function getActiveTime() {
+      if (isSimulatorMode) {
+        return {
+          hour: simulatedHour,
+          minute: simulatedMinute,
+          second: simulatedSecond,
+          dayType: simulatedDayType
+        };
+      } else {
+        const now = new Date();
+        // Determine day type dynamically
+        let systemDayType = 'weekday';
+        const day = now.getDay();
+        if (day === 0) systemDayType = 'sunday';
+        else if (day === 6) systemDayType = 'saturday';
+        
+        return {
+          hour: now.getHours(),
+          minute: now.getMinutes(),
+          second: now.getSeconds(),
+          dayType: systemDayType
+        };
+      }
+    }
+
+    // Toggle simulator mode
+    function setSimMode(enable) {
+      isSimulatorMode = enable;
+      
+      const realBtn = document.getElementById('sim-mode-real');
+      const customBtn = document.getElementById('sim-mode-custom');
+      const inputsDiv = document.getElementById('sim-custom-inputs');
+      const indicator = document.getElementById('sim-indicator');
+      
+      if (enable) {
+        realBtn.classList.remove('active');
+        customBtn.classList.add('active');
+        inputsDiv.style.display = 'flex';
+        indicator.innerText = 'シミュレーター運転中';
+        indicator.style.color = '#ef4444';
+        indicator.style.backgroundColor = '#fef2f2';
+        
+        // Load inputs
+        simulatedDayType = document.getElementById('sim-day-select').value;
+        simulatedHour = parseInt(document.getElementById('sim-hour').value) || 9;
+        simulatedMinute = parseInt(document.getElementById('sim-minute').value) || 39;
+        simulatedSecond = 54;
+        
+        // Sync main tab selection with simulator tab for consistency
+        selectDay(simulatedDayType, false);
+      } else {
+        realBtn.classList.add('active');
+        customBtn.classList.remove('active');
+        inputsDiv.style.display = 'none';
+        indicator.innerText = '実時間連動';
+        indicator.style.color = 'var(--color-primary)';
+        indicator.style.backgroundColor = 'var(--bg-accent-light)';
+        
+        autoDetectSystemDayType();
+      }
+      
+      updateClockDisplay();
+      renderTimetable(true);
+      updateNextBusDashboard();
+    }
+
+    // Triggered when simulator inputs change
+    function updateSimTime() {
+      simulatedDayType = document.getElementById('sim-day-select').value;
+      simulatedHour = Math.min(23, Math.max(0, parseInt(document.getElementById('sim-hour').value) || 0));
+      simulatedMinute = Math.min(59, Math.max(0, parseInt(document.getElementById('sim-minute').value) || 0));
+      simulatedSecond = 0;
+      
+      // Update inputs value in case of bounds correction
+      document.getElementById('sim-hour').value = simulatedHour;
+      document.getElementById('sim-minute').value = simulatedMinute;
+      
+      // Sync main day selection tab
+      selectDay(simulatedDayType, false);
+      
+      updateClockDisplay();
+      renderTimetable(true);
+      updateNextBusDashboard();
+    }
+
+    // Switch Route (Destination Selector)
+    function selectRoute(routeKey) {
+      currentRoute = routeKey;
+      
+      // Style buttons
+      document.querySelectorAll('.route-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
+      });
+      const activeBtn = document.getElementById(`btn-${routeKey}`);
+      if (activeBtn) {
+        activeBtn.classList.add('active');
+        activeBtn.setAttribute('aria-pressed', 'true');
+      }
+
+      // Update stop platform name text dynamically based on route platform details
+      const platformSub = document.getElementById('bus-stop-platform');
+      if (routeKey === 'hoshigaoka') {
+        platformSub.innerText = 'ひかりがおか (市バス 光ケ丘 1番のりば)';
+      } else {
+        platformSub.innerText = 'ひかりがおか (市バス 光ケ丘 2番のりば)';
+      }
+      
+      renderTimetable(true);
+      updateNextBusDashboard();
+    }
+
+    // Switch Day Type (平日, 土曜, 日・祝)
+    // syncWithSim: true to automatically update simulator settings if needed
+    function selectDay(dayType, syncWithSim = true) {
+      currentDayType = dayType;
+      
+      // Update Tab CSS
+      document.querySelectorAll('.day-tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.dataset.day === dayType) {
+          btn.classList.add('active');
+        }
+      });
+      
+      // If sync requested and we are in simulator mode, update simulator controls
+      if (syncWithSim && isSimulatorMode) {
+        document.getElementById('sim-day-select').value = dayType;
+        simulatedDayType = dayType;
+      }
+      
+      renderTimetable(true);
+      updateNextBusDashboard();
+    }
+
+    // Toggle: Hide/Show past buses
+    function toggleHidePast() {
+      hidePastBuses = document.getElementById('hide-past-toggle').checked;
+      renderTimetable(true);
+    }
+
+    // Find the next upcoming bus departure
+    function findNextDeparture() {
+      const activeTime = getActiveTime();
+      const routeInfo = TIMETABLE_DATA[currentRoute];
+      const schedule = routeInfo.schedule[activeTime.dayType];
+      
+      // Search from current hour onwards
+      for (let h = activeTime.hour; h <= 23; h++) {
+        const minutes = schedule[h] || [];
+        for (let i = 0; i < minutes.length; i++) {
+          const m = minutes[i];
+          // A bus is considered in the future if:
+          // 1. Its hour is later than current hour
+          // 2. Its hour is current, but minute is later than current minute
+          // 3. Its hour and minute match current, but current second is 0 (hasn't left yet)
+          const isFuture = (h > activeTime.hour) || 
+                           (h === activeTime.hour && m > activeTime.minute) ||
+                           (h === activeTime.hour && m === activeTime.minute && activeTime.second === 0);
+          if (isFuture) {
+            return { hour: h, minute: m };
+          }
+        }
+      }
+      return null; // No remaining buses today
+    }
+    
+    // Check if there are future buses on this day
+    function hasFutureBuses() {
+      return findNextDeparture() !== null;
+    }
+
+    // Render the Timetable rows
+    function renderTimetable(force = false) {
+      const activeTime = getActiveTime();
+      
+      // Check rendering cache: if parameters haven't changed, skip DOM operations
+      if (!force && 
+          currentRoute === lastRenderedRoute && 
+          activeTime.dayType === lastRenderedDayType && 
+          hidePastBuses === lastRenderedHidePast && 
+          activeTime.hour === lastRenderedHour && 
+          activeTime.minute === lastRenderedMinute) {
+        return; // Skip rendering
+      }
+      
+      // Update cache
+      lastRenderedRoute = currentRoute;
+      lastRenderedDayType = activeTime.dayType;
+      lastRenderedHidePast = hidePastBuses;
+      lastRenderedHour = activeTime.hour;
+      lastRenderedMinute = activeTime.minute;
+      
+      const timetableRowsDiv = document.getElementById('timetable-rows');
+      timetableRowsDiv.innerHTML = '';
+      
+      const routeInfo = TIMETABLE_DATA[currentRoute];
+      const schedule = routeInfo.schedule[activeTime.dayType];
+      const nextDep = findNextDeparture();
+      
+      let rowsRenderedCount = 0;
+      
+      // Nagoya bus operates between 6:00 to 23:00
+      for (let hour = 6; hour <= 23; hour++) {
+        const minutes = schedule[hour] || [];
+        
+        // Filter minutes to check if all are in the past
+        let allPast = true;
+        
+        if (minutes.length > 0) {
+          allPast = minutes.every(m => {
+            if (hour < activeTime.hour) return true;
+            if (hour === activeTime.hour && m < activeTime.minute) return true;
+            if (hour === activeTime.hour && m === activeTime.minute && activeTime.second > 0) return true;
+            return false;
+          });
+        }
+        
+        // If "hide past buses" is checked, and all departures in this hour are in the past, skip rendering this hour
+        // Exceptions: always show the current hour so the UI remains stable and contextual
+        if (hidePastBuses && allPast && hour !== activeTime.hour && minutes.length > 0) {
+          continue;
+        }
+        
+        // Create Row
+        const row = document.createElement('div');
+        row.className = 'timetable-row';
+        if (hour === activeTime.hour) {
+          row.classList.add('current-hour-row');
+        }
+        
+        const hourCol = document.createElement('div');
+        hourCol.className = 'timetable-hour';
+        hourCol.innerText = String(hour).padStart(2, '0');
+        row.appendChild(hourCol);
+        
+        const minutesCol = document.createElement('div');
+        minutesCol.className = 'timetable-minutes';
+        
+        let renderedInHourCount = 0;
+        
+        if (minutes.length === 0) {
+          minutesCol.innerHTML = '<span style="color: var(--text-muted); font-size: 0.8rem; font-weight: 500;">運行なし</span>';
+          renderedInHourCount++;
+        } else {
+          minutes.forEach(minute => {
+            const isPastCalculated = (hour < activeTime.hour) || 
+                                     (hour === activeTime.hour && minute < activeTime.minute) ||
+                                     (hour === activeTime.hour && minute === minute && hour === activeTime.hour && activeTime.second > 0 && minute === activeTime.minute);
+            
+            // Skip rendering individual past minutes if hidePastBuses is active
+            if (hidePastBuses && isPastCalculated) {
+              return; 
+            }
+            
+            const pill = document.createElement('button');
+            pill.className = 'minute-pill';
+            pill.innerText = String(minute).padStart(2, '0');
+            pill.setAttribute('aria-label', `${hour}時${minute}分発`);
+            
+            if (isPastCalculated) {
+              pill.classList.add('past');
+            } else if (nextDep && nextDep.hour === hour && nextDep.minute === minute) {
+              pill.classList.add('next-departure');
+              
+              // Assistive screenreader cue
+              const srtSpan = document.createElement('span');
+              srtSpan.style.position = 'absolute';
+              srtSpan.style.width = '1px';
+              srtSpan.style.height = '1px';
+              srtSpan.style.padding = '0';
+              srtSpan.style.overflow = 'hidden';
+              srtSpan.innerText = '（次発）';
+              pill.appendChild(srtSpan);
+            }
+            
+            // Detail click handler
+            if (!isPastCalculated) {
+              pill.onclick = () => showBusDetail(hour, minute);
+            }
+            
+            minutesCol.appendChild(pill);
+            renderedInHourCount++;
+          });
+        }
+        
+        // Append row only if we rendered at least one element (in case all minutes are hidden by the toggle)
+        if (renderedInHourCount > 0) {
+          row.appendChild(minutesCol);
+          timetableRowsDiv.appendChild(row);
+          rowsRenderedCount++;
+        }
+      }
+      
+      // Display empty status ONLY if no rows are rendered (e.g. hidePastBuses is ON and it's late night)
+      if (rowsRenderedCount === 0) {
+        timetableRowsDiv.innerHTML = `
+          <div class="no-buses-msg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+            <div>表示できる便がありません。（本日の運行は終了しました）</div>
+          </div>
+        `;
+      }
+    }
+
+    // Update Next Bus Dashboard info & countdown
+    function updateNextBusDashboard() {
+      const nextDep = findNextDeparture();
+      const nextTimeDiv = document.getElementById('next-bus-time');
+      const countdownDiv = document.getElementById('next-bus-countdown');
+      const approachBadge = document.getElementById('approach-badge');
+      const approachDesc = document.getElementById('approach-desc');
+      
+      if (!nextDep) {
+        nextTimeDiv.innerHTML = '本日の運行終了';
+        nextTimeDiv.style.fontSize = '1.3rem';
+        nextTimeDiv.style.color = 'var(--text-secondary)';
+        
+        countdownDiv.innerText = '明日またご利用ください';
+        countdownDiv.className = 'next-bus-countdown';
+        countdownDiv.style.backgroundColor = '#f1f5f9';
+        countdownDiv.style.color = 'var(--text-muted)';
+        
+        approachBadge.innerHTML = '<span>●</span> 運行終了';
+        approachBadge.className = 'approach-badge';
+        approachDesc.innerText = '始発まで運行はありません';
+        return;
+      }
+      
+      // Format time
+      nextTimeDiv.innerHTML = `${String(nextDep.hour).padStart(2, '0')}:${String(nextDep.minute).padStart(2, '0')} <span class="unit">発</span>`;
+      nextTimeDiv.style.fontSize = '2rem';
+      nextTimeDiv.style.color = 'var(--color-primary)';
+      
+      // Calculate minutes until departure
+      const activeTime = getActiveTime();
+      
+      // Convert everything to seconds of the day
+      const activeTotalSecs = (activeTime.hour * 3600) + (activeTime.minute * 60) + activeTime.second;
+      const departureTotalSecs = (nextDep.hour * 3600) + (nextDep.minute * 60);
+      
+      const secondsRemaining = departureTotalSecs - activeTotalSecs;
+      const minsRemaining = Math.floor(secondsRemaining / 60);
+      const secsRemaining = secondsRemaining % 60;
+      
+      if (minsRemaining > 0) {
+        countdownDiv.innerText = `あと ${minsRemaining}分 ${secsRemaining}秒`;
+      } else {
+        countdownDiv.innerText = `あと ${secsRemaining}秒で発車`;
+      }
+      
+      // Styling count down
+      countdownDiv.className = 'next-bus-countdown';
+      if (minsRemaining < 5) {
+        countdownDiv.classList.add('urgent');
+      }
+      
+      // Simulating Bus Approach Info based on countdown to make it feel premium
+      if (minsRemaining <= 1) {
+        approachBadge.innerHTML = '<span>●</span> まもなく到着';
+        approachBadge.className = 'approach-badge approaching';
+        approachDesc.innerText = 'バスが停留所に接近しています';
+      } else if (minsRemaining <= 3) {
+        approachBadge.innerHTML = '<span>●</span> 1つ前を通過';
+        approachBadge.className = 'approach-badge approaching';
+        approachDesc.innerText = currentRoute === 'hoshigaoka' ? '平和公園付近を走行中' : '平和が丘三丁目付近を走行中';
+      } else if (minsRemaining <= 7) {
+        approachBadge.innerHTML = '<span>●</span> 2つ前を通過';
+        approachBadge.className = 'approach-badge';
+        approachDesc.innerText = '猪高車庫（始発）を出発しました';
+      } else {
+        approachBadge.innerHTML = '<span>●</span> 時刻表どおり';
+        approachBadge.className = 'approach-badge';
+        approachDesc.innerText = '順調に運行されています';
+      }
+    }
+
+    // Show detailed timeline modal for specific bus departure
+    function showBusDetail(hour, minute) {
+      const routeInfo = TIMETABLE_DATA[currentRoute];
+      const modal = document.getElementById('detail-modal');
+      
+      document.getElementById('modal-time-large').innerText = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+      document.getElementById('modal-bus-name').innerText = `${routeInfo.name}系統 ${routeInfo.dest}`;
+      document.getElementById('modal-bus-via').innerText = routeInfo.via;
+      
+      // Render timeline list
+      const timelineDiv = document.getElementById('modal-timeline');
+      timelineDiv.innerHTML = '';
+      
+      routeInfo.stops.forEach((stop, index) => {
+        // Calculate estimated arrival time
+        let stopMin = minute + stop.time;
+        let stopHour = hour;
+        if (stopMin >= 60) {
+          stopHour += Math.floor(stopMin / 60);
+          stopMin = stopMin % 60;
+        }
+        
+        const stopTimeStr = `${String(stopHour).padStart(2, '0')}:${String(stopMin).padStart(2, '0')}`;
+        
+        const node = document.createElement('div');
+        node.className = 'timeline-node';
+        
+        if (index === 0) {
+          node.classList.add('current');
+        } else if (index === routeInfo.stops.length - 1) {
+          node.classList.add('destination');
+        }
+        
+        const info = document.createElement('div');
+        info.className = 'timeline-node-info';
+        
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'timeline-stop-name';
+        nameSpan.innerText = stop.name;
+        
+        const rightGroup = document.createElement('div');
+        rightGroup.style.display = 'flex';
+        rightGroup.style.flexDirection = 'column';
+        rightGroup.style.alignItems = 'flex-end';
+        
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'timeline-stop-time';
+        timeSpan.innerText = stopTimeStr;
+        
+        const durationSpan = document.createElement('span');
+        durationSpan.className = 'timeline-stop-time duration';
+        durationSpan.innerText = index === 0 ? '発車予定' : `(所要 ${stop.time}分)`;
+        
+        rightGroup.appendChild(timeSpan);
+        rightGroup.appendChild(durationSpan);
+        
+        info.appendChild(nameSpan);
+        info.appendChild(rightGroup);
+        node.appendChild(info);
+        
+        timelineDiv.appendChild(node);
+      });
+      
+      // Open modal with smooth transition
+      modal.classList.add('open');
+    }
+
+    // Close detail modal
+    function closeModal() {
+      document.getElementById('detail-modal').classList.remove('open');
+    }
+  </script>
+</body>
+</html>
